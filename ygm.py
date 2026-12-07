@@ -136,7 +136,6 @@ if __name__ == "__main__":
     logging.basicConfig(filename=LOG_FILE_NAME,
                     filemode='a',
                     format='%(asctime)s,%(msecs)d %(name)s %(levelname)s %(message)s',
-                    datefmt='%H:%M:%S',
                     level=logging.INFO)
 
     main()
