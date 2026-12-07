@@ -47,7 +47,8 @@ class YouveGotMail:
         with Picamera2() as camera:
             camera.brightness = self.config["brightness"]
             logging.info("Saving photo to %s", image_path)
-            camera.capture(image_path)
+            camera.start()
+            camera.capture_file(image_path)
         return image_path
 
     def compose_email(self, attachment_path: str) -> str:
@@ -112,7 +113,7 @@ def main():
                     if retry_counter >= MAX_RETRIES:
                         logging.error("%s retries reached, abort sending mail", MAX_RETRIES)
                         break
-                    logging.warning("Mail failed to send, retrying in %s", MAIL_SEND_SLEEP_SECONDS)
+                    logging.warning("Mail failed to send, retrying in %s seconds", MAIL_SEND_SLEEP_SECONDS)
                     time.sleep(MAIL_SEND_SLEEP_SECONDS)
                     retry_counter += 1
                 else:
