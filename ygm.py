@@ -18,6 +18,7 @@ from socket import gaierror
 from gpiozero import Button
 from picamera2 import Picamera2
 
+
 class YouveGotMail:
     def __init__(self):
         self.config = {}
@@ -71,7 +72,9 @@ class YouveGotMail:
     def send_email(self, msg: str):
         logging.info("Sending email")
         context = ssl.create_default_context()
-        with smtplib.SMTP(self.config["server"], self.config["port"]) as server:
+        with smtplib.SMTP(
+            self.config["server"], self.config["port"]
+        ) as server:
             server.starttls(context=context)
             server.login(self.config["account"], self.config["password"])
             server.sendmail(self.config["from"], self.config["to"], msg)
@@ -112,9 +115,14 @@ def main():
                 except (gaierror, smtplib.SMTPServerDisconnected, OSError) as error:
                     logging.error(error)
                     if retry_counter >= MAX_RETRIES:
-                        logging.error("%s retries reached, abort sending mail", MAX_RETRIES)
+                        logging.error(
+                            "%s retries reached, abort sending mail", MAX_RETRIES
+                        )
                         break
-                    logging.warning("Mail failed to send, retrying in %s seconds", MAIL_SEND_SLEEP_SECONDS)
+                    logging.warning(
+                        "Mail failed to send, retrying in %s seconds",
+                        MAIL_SEND_SLEEP_SECONDS,
+                    )
                     time.sleep(MAIL_SEND_SLEEP_SECONDS)
                     retry_counter += 1
                 else:
@@ -134,9 +142,11 @@ if __name__ == "__main__":
     MAX_RETRIES = 2
     LOG_FILE_NAME = "ygm.log"
 
-    logging.basicConfig(filename=LOG_FILE_NAME,
-                    filemode='a',
-                    format='%(asctime)s,%(msecs)d %(name)s %(levelname)s %(message)s',
-                    level=logging.INFO)
+    logging.basicConfig(
+        filename=LOG_FILE_NAME,
+        filemode="a",
+        format="%(asctime)s,%(msecs)d %(name)s %(levelname)s %(message)s",
+        level=logging.INFO,
+    )
 
     main()
