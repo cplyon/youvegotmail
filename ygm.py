@@ -37,12 +37,12 @@ class YouveGotMail:
         logging.info("Setting up GPIO")
         self.switch = Button(self.config["switch_pin"], pull_up=True, bounce_time=0.2)
 
-    def wait_for_switch_open(self) -> int:
+    def wait_for_switch_open(self) -> float:
         self.switch.wait_for_release()
         logging.info("Door opened")
         return time.monotonic()
 
-    def wait_for_switch_close(self) -> int:
+    def wait_for_switch_close(self) -> float:
         self.switch.wait_for_press()
         logging.info("Door closed")
         return time.monotonic()
@@ -59,7 +59,7 @@ class YouveGotMail:
             logging.info("Saving photo to %s", image_path)
             camera.set_controls({"Brightness": self.config["brightness"]})
             camera.start()
-            time.sleep(2)
+            time.sleep(CAMERA_SETUP_TIME)
             camera.capture_file(image_path)
         return image_path
 
