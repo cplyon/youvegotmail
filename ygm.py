@@ -8,8 +8,8 @@ import ssl
 import time
 
 from datetime import datetime
-from email.mime.multipart import MIMEMultipart
 from email.mime.image import MIMEImage
+from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import COMMASPACE, formatdate
 from io import StringIO
