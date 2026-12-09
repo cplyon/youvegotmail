@@ -32,12 +32,12 @@ class YouveGotMail:
     def wait_for_switch_open(self) -> int:
         self.switch.wait_for_release()
         logging.info("Door opened")
-        return int(datetime.now().timestamp())
+        return time.monotonic()
 
     def wait_for_switch_close(self) -> int:
         self.switch.wait_for_press()
         logging.info("Door closed")
-        return int(datetime.now().timestamp())
+        return time.monotonic()
 
     def take_photo(self) -> str:
         image_path = os.path.join(
@@ -92,13 +92,10 @@ def main():
 
     try:
         while True:
-            ygm.wait_for_switch_open()
-            open_mono = time.monotonic()
+            open_time = ygm.wait_for_switch_open()
+            close_time = ygm.wait_for_switch_close()
 
-            ygm.wait_for_switch_close()
-            close_mono = time.monotonic()
-
-            if (close_mono - open_mono) < MIN_OPEN_DURATION:
+            if (close_time - open_time) < MIN_OPEN_DURATION:
                 logging.info("Sub-second trigger detected")
                 # sub-second triggers are considered false positives
                 continue
@@ -135,12 +132,13 @@ def main():
 
 
 if __name__ == "__main__":
+    CAMERA_SETUP_TIME = 2
     CONFIG_PATH = "./config.json"
-    MAIL_SEND_SLEEP_SECONDS = 60
     DOOR_SLEEP_SECONDS = 10
-    MIN_OPEN_DURATION = 0.5  # Ignore triggers shorter than 500ms
-    MAX_RETRIES = 2
     LOG_FILE_NAME = "ygm.log"
+    MAIL_SEND_SLEEP_SECONDS = 60
+    MAX_RETRIES = 2
+    MIN_OPEN_DURATION = 0.5  # Ignore triggers shorter than 500ms
 
     logging.basicConfig(
         filename=LOG_FILE_NAME,
