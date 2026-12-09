@@ -18,6 +18,13 @@ from socket import gaierror
 from gpiozero import Button
 from picamera2 import Picamera2
 
+CAMERA_SETUP_TIME = 2
+CONFIG_PATH = "./config.json"
+DOOR_SLEEP_SECONDS = 10
+LOG_FILE_NAME = "ygm.log"
+MAIL_SEND_SLEEP_SECONDS = 60
+MAX_RETRIES = 2
+MIN_OPEN_DURATION = 0.5  # Ignore triggers shorter than 500ms
 
 class YouveGotMail:
     def __init__(self):
@@ -132,14 +139,6 @@ def main():
 
 
 if __name__ == "__main__":
-    CAMERA_SETUP_TIME = 2
-    CONFIG_PATH = "./config.json"
-    DOOR_SLEEP_SECONDS = 10
-    LOG_FILE_NAME = "ygm.log"
-    MAIL_SEND_SLEEP_SECONDS = 60
-    MAX_RETRIES = 2
-    MIN_OPEN_DURATION = 0.5  # Ignore triggers shorter than 500ms
-
     logging.basicConfig(
         filename=LOG_FILE_NAME,
         filemode="a",
