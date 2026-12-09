@@ -25,6 +25,7 @@ LOG_FILE_NAME = "ygm.log"
 MAIL_SEND_SLEEP_SECONDS = 60
 MAX_RETRIES = 2
 MIN_OPEN_DURATION = 0.5  # Ignore triggers shorter than 500ms
+SMTP_TIMEOUT = 30
 
 class YouveGotMail:
     def __init__(self):
@@ -80,7 +81,7 @@ class YouveGotMail:
         logging.info("Sending email")
         context = ssl.create_default_context()
         with smtplib.SMTP(
-            self.config["server"], self.config["port"]
+            self.config["server"], self.config["port"], timeout=SMTP_TIMEOUT
         ) as server:
             server.starttls(context=context)
             server.login(self.config["account"], self.config["password"])
