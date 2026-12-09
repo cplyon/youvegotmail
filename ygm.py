@@ -48,8 +48,10 @@ class YouveGotMail:
         return time.monotonic()
 
     def take_photo(self) -> str:
+        image_directory = self.config["image_location"]
+        os.makedirs(image_directory, exist_ok=True)
         image_path = os.path.join(
-            self.config["image_location"],
+            image_directory,
             f"image_{datetime.now().strftime('%b_%d_%Y_%H_%M_%S')}.jpg",
         )
         logging.info("Taking photo")
