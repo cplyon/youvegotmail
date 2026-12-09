@@ -30,7 +30,7 @@ class YGMTest(unittest.TestCase):
         FROM = "chris@example.com"
         SUBJECT = "Hi there!"
         MESSAGE = "Call me tomorrow."
-        BRIGHTNESS = 60
+        BRIGHTNESS = 0.6
         SWITCH_PIN = 1
         IMAGE_LOCATION = "/home/chris/"
 
