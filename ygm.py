@@ -72,7 +72,7 @@ class YouveGotMail:
         msg.attach(MIMEText(self.config["message"]))
 
         with open(attachment_path, "rb") as image_file:
-            img = MIMEImage(image_file.read(), "jpg")
+            img = MIMEImage(image_file.read(), "jpeg")
         img.add_header("Content-ID", "<image>")
         img.add_header("Content-Disposition", "inline", filename="image.jpg")
         msg.attach(img)
