@@ -18,14 +18,14 @@ from socket import gaierror
 from gpiozero import Button
 from picamera2 import Picamera2
 
-CAMERA_SETUP_TIME = 2
+CAMERA_SETUP_SECONDS = 2
 CONFIG_PATH = "./config.json"
 DOOR_SLEEP_SECONDS = 10
 LOG_FILE_NAME = "ygm.log"
 MAIL_SEND_SLEEP_SECONDS = 60
 MAX_RETRIES = 2
-MIN_OPEN_DURATION = 0.5  # Ignore triggers shorter than 500ms
-SMTP_TIMEOUT = 30
+MIN_OPEN_DURATION_SECONDS = 0.5  # Ignore triggers shorter than 500ms
+SMTP_TIMEOUT_SECONDS = 30
 
 class YouveGotMail:
     def __init__(self):
@@ -59,7 +59,7 @@ class YouveGotMail:
             logging.info("Saving photo to %s", image_path)
             camera.set_controls({"Brightness": self.config["brightness"]})
             camera.start()
-            time.sleep(CAMERA_SETUP_TIME)
+            time.sleep(CAMERA_SETUP_SECONDS)
             camera.capture_file(image_path)
         return image_path
 
@@ -83,7 +83,7 @@ class YouveGotMail:
         logging.info("Sending email")
         context = ssl.create_default_context()
         with smtplib.SMTP(
-            self.config["server"], self.config["port"], timeout=SMTP_TIMEOUT
+            self.config["server"], self.config["port"], timeout=SMTP_TIMEOUT_SECONDS
         ) as server:
             server.starttls(context=context)
             server.login(self.config["account"], self.config["password"])
@@ -105,7 +105,7 @@ def main():
             open_time = ygm.wait_for_switch_open()
             close_time = ygm.wait_for_switch_close()
 
-            if (close_time - open_time) < MIN_OPEN_DURATION:
+            if (close_time - open_time) < MIN_OPEN_DURATION_SECONDS:
                 logging.info("Sub-second trigger detected")
                 # sub-second triggers are considered false positives
                 continue
