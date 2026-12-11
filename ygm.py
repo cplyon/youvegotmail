@@ -12,16 +12,19 @@ from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import COMMASPACE, formatdate
-from io import StringIO
+from pathlib import Path
 from socket import gaierror
+from typing import TextIO
 
 from gpiozero import Button
 from picamera2 import Picamera2
 
+BASE_DIR = Path(__file__).resolve().parent
 CAMERA_SETUP_SECONDS = 2
-CONFIG_PATH = "./config.json"
+CONFIG_PATH = BASE_DIR / "config.json"
+DOOR_OPEN_TIMEOUT_SECONDS = 60
 DOOR_SLEEP_SECONDS = 10
-LOG_FILE_NAME = "ygm.log"
+LOG_FILE_NAME = BASE_DIR / "ygm.log"
 MAIL_SEND_SLEEP_SECONDS = 60
 MAX_RETRIES = 2
 MIN_OPEN_DURATION_SECONDS = 0.5  # Ignore triggers shorter than 500ms
@@ -43,16 +46,20 @@ class YouveGotMail:
         return time.monotonic()
 
     def wait_for_switch_close(self) -> float:
-        self.switch.wait_for_press()
+        door_closed = self.switch.wait_for_press(timeout=DOOR_OPEN_TIMEOUT_SECONDS)
+        if not door_closed:
+            logging.error("Door left open more than %(DOOR_OPEN_TIMEOUT_SECONDS)s seconds!")
+            self.switch.wait_for_press() # wait for door to be closed without timeout
         logging.info("Door closed")
         return time.monotonic()
+
 
     def take_photo(self) -> str:
         image_directory = self.config["image_location"]
         os.makedirs(image_directory, exist_ok=True)
         image_path = os.path.join(
             image_directory,
-            f"image_{datetime.now().strftime('%b_%d_%Y_%H_%M_%S')}.jpg",
+            f"image_{datetime.now().strftime('%Y%m%d_%H%M%S')}.jpg",
         )
         logging.info("Taking photo")
         with Picamera2() as camera:
@@ -81,15 +88,14 @@ class YouveGotMail:
 
     def send_email(self, msg: str):
         logging.info("Sending email")
-        context = ssl.create_default_context()
         with smtplib.SMTP(
             self.config["server"], self.config["port"], timeout=SMTP_TIMEOUT_SECONDS
         ) as server:
-            server.starttls(context=context)
+            server.starttls(context=ssl.create_default_context())
             server.login(self.config["account"], self.config["password"])
             server.sendmail(self.config["from"], self.config["to"], msg)
 
-    def read_config(self, file_stream: StringIO):
+    def read_config(self, file_stream: TextIO):
         logging.info("Reading config")
         self.config = json.load(file_stream)
 
