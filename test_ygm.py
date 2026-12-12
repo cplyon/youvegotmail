@@ -28,6 +28,7 @@ class YGMTest(unittest.TestCase):
 
     def test_read_config_positive(self) -> None:
 
+        ygm = YouveGotMail()
         with StringIO() as config:
             config.write('{\n')
             config.write(f'"account": "{ACCOUNT}",\n')
@@ -42,9 +43,7 @@ class YGMTest(unittest.TestCase):
             config.write(f'"brightness": {BRIGHTNESS},\n')
             config.write(f'"image_location": "{IMAGE_LOCATION}"\n')
             config.write('}\n')
-            config.seek(0)
-
-            ygm = YouveGotMail()
+            config.seek(0)            
             ygm.read_config(config)
 
         self.assertEqual(ygm.config["account"], ACCOUNT)
