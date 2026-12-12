@@ -30,6 +30,7 @@ MAX_RETRIES = 2
 MIN_OPEN_DURATION_SECONDS = 0.5  # Ignore triggers shorter than 500ms
 SMTP_TIMEOUT_SECONDS = 30
 
+
 class YouveGotMail:
     def __init__(self):
         self.config = {}
@@ -48,11 +49,12 @@ class YouveGotMail:
     def wait_for_switch_close(self) -> float:
         door_closed = self.switch.wait_for_press(timeout=DOOR_OPEN_TIMEOUT_SECONDS)
         if not door_closed:
-            logging.error("Door left open more than %(DOOR_OPEN_TIMEOUT_SECONDS)s seconds!")
-            self.switch.wait_for_press() # wait for door to be closed without timeout
+            logging.warning(
+                "Door left open more than %s seconds!, DOOR_OPEN_TIMEOUT_SECONDS"
+            )
+            self.switch.wait_for_press()  # wait for door to be closed without timeout
         logging.info("Door closed")
         return time.monotonic()
-
 
     def take_photo(self) -> str:
         image_directory = self.config["image_location"]
@@ -110,11 +112,14 @@ def main():
         while True:
             open_time = ygm.wait_for_switch_open()
             close_time = ygm.wait_for_switch_close()
+            open_duration = close_time - open_time
 
-            if (close_time - open_time) < MIN_OPEN_DURATION_SECONDS:
+            if open_duration < MIN_OPEN_DURATION_SECONDS:
                 logging.info("Sub-second trigger detected")
                 # sub-second triggers are considered false positives
                 continue
+
+            logging.info("Door opened for %s seconds", open_duration)
 
             time.sleep(DOOR_SLEEP_SECONDS)
             image = ygm.take_photo()
