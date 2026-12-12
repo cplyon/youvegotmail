@@ -50,7 +50,7 @@ class YouveGotMail:
         door_closed = self.switch.wait_for_press(timeout=DOOR_OPEN_TIMEOUT_SECONDS)
         if not door_closed:
             logging.warning(
-                "Door left open more than %s seconds!, DOOR_OPEN_TIMEOUT_SECONDS"
+                "Door left open more than %s seconds!", DOOR_OPEN_TIMEOUT_SECONDS
             )
             self.switch.wait_for_press()  # wait for door to be closed without timeout
         logging.info("Door closed")
