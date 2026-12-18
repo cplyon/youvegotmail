@@ -13,7 +13,6 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import COMMASPACE, formatdate
 from pathlib import Path
-from socket import gaierror
 from typing import TextIO
 
 from gpiozero import Button
@@ -27,8 +26,14 @@ DOOR_SLEEP_SECONDS = 10
 LOG_FILE_NAME = BASE_DIR / "ygm.log"
 MAIL_SEND_SLEEP_SECONDS = 60
 MAX_RETRIES = 2
-MIN_OPEN_DURATION_SECONDS = 0.5  # Ignore triggers shorter than 500ms
+MIN_OPEN_DURATION_SECONDS = 1.0
 SMTP_TIMEOUT_SECONDS = 30
+
+PERMANENT_SMTP_ERRORS = (
+    smtplib.SMTPAuthenticationError,
+    smtplib.SMTPRecipientsRefused,
+    smtplib.SMTPSenderRefused,
+)
 
 
 class YouveGotMail:
@@ -37,7 +42,7 @@ class YouveGotMail:
         self.switch = None
         logging.info("Starting up")
 
-    def setup_gpio(self):
+    def setup_gpio(self) -> None:
         logging.info("Setting up GPIO")
         self.switch = Button(self.config["switch_pin"], pull_up=True, bounce_time=0.2)
 
@@ -46,15 +51,37 @@ class YouveGotMail:
         logging.info("Door opened")
         return time.monotonic()
 
-    def wait_for_switch_close(self) -> float:
-        door_closed = self.switch.wait_for_press(timeout=DOOR_OPEN_TIMEOUT_SECONDS)
-        if not door_closed:
-            logging.warning(
-                "Door left open more than %.2f seconds!", DOOR_OPEN_TIMEOUT_SECONDS
-            )
-            self.switch.wait_for_press()  # wait for door to be closed without timeout
+    def wait_for_switch_close(self, timeout=None) -> float:
+        if not self.switch.wait_for_press(timeout=timeout):
+            return None
         logging.info("Door closed")
         return time.monotonic()
+
+    def send_error_email(self, subject: str, body: str) -> None:
+        mime = self.compose_email(
+            self.config["from"],
+            self.config["to"],
+            subject,
+            body,
+        )
+        self.send_with_retry(mime.as_string())
+
+    def send_with_retry(self, msg: str) -> bool:
+        for attempt in range(MAX_RETRIES + 1):
+            try:
+                self.send_email(msg)
+                return True
+            except PERMANENT_SMTP_ERRORS:
+                logging.exception("Permanent SMTP failure; not retrying")
+                return False
+            except OSError:
+                logging.exception(
+                    "Send attempt %d/%d failed", attempt + 1, MAX_RETRIES + 1
+                )
+                if attempt < MAX_RETRIES:
+                    time.sleep(MAIL_SEND_SLEEP_SECONDS)
+        logging.error("Giving up sending mail")
+        return False
 
     def take_photo(self) -> str:
         image_directory = self.config["image_location"]
@@ -72,32 +99,39 @@ class YouveGotMail:
             camera.capture_file(image_path)
         return image_path
 
-    def compose_email(self, attachment_path: str) -> str:
+    @staticmethod
+    def compose_email(
+        sender: str, recipient: list[str], subject: str, body: str
+    ) -> MIMEMultipart:
         msg = MIMEMultipart()
-        msg["From"] = self.config["from"]
-        msg["To"] = COMMASPACE.join(self.config["to"])
+        msg["From"] = sender
+        msg["To"] = COMMASPACE.join(recipient)
         msg["Date"] = formatdate(localtime=True)
-        msg["Subject"] = self.config["subject"]
-        msg.attach(MIMEText(self.config["message"]))
+        msg["Subject"] = subject
+        msg.attach(MIMEText(body))
+        return msg
 
-        with open(attachment_path, "rb") as image_file:
+    @staticmethod
+    def attach_image(mime: MIMEMultipart, image_path: str) -> MIMEMultipart:
+        with open(image_path, "rb") as image_file:
             img = MIMEImage(image_file.read(), "jpeg")
-        img.add_header("Content-ID", "<image>")
-        img.add_header("Content-Disposition", "inline", filename="image.jpg")
-        msg.attach(img)
+            img.add_header("Content-ID", "<image>")
+            img.add_header("Content-Disposition", "inline", filename="image.jpg")
+            mime.attach(img)
+            return mime
 
-        return msg.as_string()
-
-    def send_email(self, msg: str):
+    def send_email(self, msg: str) -> None:
         logging.info("Sending email")
         with smtplib.SMTP(
             self.config["server"], self.config["port"], timeout=SMTP_TIMEOUT_SECONDS
         ) as server:
             server.starttls(context=ssl.create_default_context())
             server.login(self.config["account"], self.config["password"])
-            server.sendmail(self.config["from"], self.config["to"], msg)
+            refused = server.sendmail(self.config["from"], self.config["to"], msg)
+            if refused:
+                logging.warning("Recipients refused: %s", refused)
 
-    def read_config(self, file_stream: TextIO):
+    def read_config(self, file_stream: TextIO) -> None:
         logging.info("Reading config")
         self.config = json.load(file_stream)
 
@@ -111,7 +145,14 @@ def main():
     try:
         while True:
             open_time = ygm.wait_for_switch_open()
-            close_time = ygm.wait_for_switch_close()
+            close_time = ygm.wait_for_switch_close(DOOR_OPEN_TIMEOUT_SECONDS)
+            if close_time is None:
+                error_message = (
+                    f"Door left open more than {DOOR_OPEN_TIMEOUT_SECONDS} seconds!"
+                )
+                logging.warning(error_message)
+                ygm.send_error_email(error_message, "Go check on it!")
+                close_time = ygm.wait_for_switch_close()
             open_duration = close_time - open_time
 
             if open_duration < MIN_OPEN_DURATION_SECONDS:
@@ -119,32 +160,18 @@ def main():
                 # sub-second triggers are considered false positives
                 continue
 
-            logging.info("Door opened for %s seconds", open_duration)
+            logging.info("Door opened for %.2f seconds", open_duration)
 
             time.sleep(DOOR_SLEEP_SECONDS)
-            image = ygm.take_photo()
-            message = ygm.compose_email(image)
-
-            retry_counter = 0
-            mail_sent = False
-            while not mail_sent:
-                try:
-                    ygm.send_email(message)
-                except (gaierror, smtplib.SMTPServerDisconnected, OSError) as error:
-                    logging.error(error)
-                    if retry_counter >= MAX_RETRIES:
-                        logging.error(
-                            "%s retries reached, abort sending mail", MAX_RETRIES
-                        )
-                        break
-                    logging.warning(
-                        "Mail failed to send, retrying in %s seconds",
-                        MAIL_SEND_SLEEP_SECONDS,
-                    )
-                    time.sleep(MAIL_SEND_SLEEP_SECONDS)
-                    retry_counter += 1
-                else:
-                    mail_sent = True
+            image_path = ygm.take_photo()
+            mime = ygm.compose_email(
+                ygm.config["from"],
+                ygm.config["to"],
+                ygm.config["subject"],
+                ygm.config["message"],
+            )
+            mime = ygm.attach_image(mime, image_path)
+            ygm.send_with_retry(mime.as_string())
     except KeyboardInterrupt:
         logging.info("Keyboard-triggered abort.")
     finally:
