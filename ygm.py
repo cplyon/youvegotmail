@@ -14,7 +14,7 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import COMMASPACE, formatdate
 from pathlib import Path
-from typing import TextIO
+from typing import Optional, TextIO
 
 from gpiozero import Button
 from picamera2 import Picamera2
@@ -52,7 +52,7 @@ class YouveGotMail:
         logging.info("Door opened")
         return time.monotonic()
 
-    def wait_for_switch_close(self, timeout=None) -> float:
+    def wait_for_switch_close(self, timeout=None) -> Optional[float]:
         if not self.switch.wait_for_press(timeout=timeout):
             return None
         logging.info("Door closed")
@@ -137,18 +137,20 @@ class YouveGotMail:
         logging.info("Reading config")
         self.config = json.load(file_stream)
 
+    @staticmethod
+    def on_sigterm(signum, frame):
+        raise KeyboardInterrupt
+
 
 def main():
+    signal.signal(signal.SIGTERM, YouveGotMail.on_sigterm)
+
     ygm = YouveGotMail()
     with open(CONFIG_PATH, "r", encoding="utf8") as conf:
         ygm.read_config(conf)
     ygm.setup_gpio()
 
     try:
-        def _on_sigterm(signum, frame):
-            raise KeyboardInterrupt
-        signal.signal(signal.SIGTERM, _on_sigterm)
-
         while True:
             open_time = ygm.wait_for_switch_open()
             close_time = ygm.wait_for_switch_close(DOOR_OPEN_TIMEOUT_SECONDS)
@@ -166,7 +168,7 @@ def main():
                 # sub-second triggers are considered false positives
                 continue
 
-            logging.info("Door opened for %.2f seconds", open_duration)
+            logging.info("Door was open for %.2f seconds", open_duration)
 
             time.sleep(DOOR_SLEEP_SECONDS)
             image_path = ygm.take_photo()
