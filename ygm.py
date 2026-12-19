@@ -94,6 +94,7 @@ class YouveGotMail:
         logging.info("Taking photo")
         with Picamera2() as camera:
             logging.info("Saving photo to %s", image_path)
+            camera.configure(camera.create_still_configuration())
             camera.set_controls({"Brightness": self.config["brightness"]})
             camera.start()
             time.sleep(CAMERA_SETUP_SECONDS)
