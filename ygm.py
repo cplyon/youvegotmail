@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import signal
 import smtplib
 import ssl
 import time
@@ -143,6 +144,10 @@ def main():
     ygm.setup_gpio()
 
     try:
+        def _on_sigterm(signum, frame):
+            raise KeyboardInterrupt
+        signal.signal(signal.SIGTERM, _on_sigterm)
+
         while True:
             open_time = ygm.wait_for_switch_open()
             close_time = ygm.wait_for_switch_close(DOOR_OPEN_TIMEOUT_SECONDS)
